@@ -112,6 +112,37 @@
                 </div>
             </div>
 
+            <!-- Code Input Area -->
+            <textarea 
+                id="code-input" 
+                spellcheck="false"
+                placeholder="Write or paste your HTML here..."
+                class="flex-1 w-full bg-canvas-panel text-slate-200 font-mono text-sm leading-relaxed p-4 resize-none border-none placeholder-canvas-muted/50"
+            ></textarea>
+        </section>
+
+        <!-- Right Pane: Live Preview -->
+        <section id="preview-pane" class="hidden md:flex w-full md:w-1/2 h-full flex-col bg-white">
+            <!-- Pane Sub-header -->
+            <div class="h-10 px-4 border-b border-canvas-border flex items-center justify-between text-xs font-medium text-canvas-muted shrink-0 bg-canvas-panel">
+                <div class="flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                    <span>Preview</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="hidden sm:inline text-[11px] opacity-70">Sandboxed</span>
+                    <button id="fullscreen-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-canvas-bg hover:bg-slate-800 border border-canvas-border text-slate-300 hover:text-white transition-colors" title="Full Screen Preview">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                        <span>Full Screen</span>
+                    </button>
+                </div>
+            </div>
+
             <!-- Sandboxed Iframe for Rendering -->
             <div class="flex-1 w-full h-full bg-white relative">
                 <iframe 
@@ -125,16 +156,33 @@
 
     </main>
 
+    <!-- Draggable Floating Exit Ball (Visible only in Full Screen mode) -->
+    <button 
+        id="exit-fullscreen-ball" 
+        type="button" 
+        title="Exit Full Screen (Drag to move)"
+        aria-label="Exit Full Screen"
+        class="hidden fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full bg-canvas-panel/90 hover:bg-canvas-accent text-white border border-canvas-border shadow-2xl shadow-black/50 backdrop-blur-md flex items-center justify-center cursor-grab active:cursor-grabbing select-none touch-none transition-colors"
+    >
+        <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+    </button>
+
     <script>
         // DOM Elements
         const codeInput = document.getElementById('code-input');
         const previewFrame = document.getElementById('preview-frame');
         const editorPane = document.getElementById('editor-pane');
         const previewPane = document.getElementById('preview-pane');
+        const previewHeader = previewPane.firstElementChild;
+        const appHeader = document.querySelector('header');
         const mobileTabCode = document.getElementById('mobile-tab-code');
         const mobileTabPreview = document.getElementById('mobile-tab-preview');
         const importBtn = document.getElementById('import-btn');
         const fileImport = document.getElementById('file-import');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        const exitFullscreenBall = document.getElementById('exit-fullscreen-ball');
 
         // Clean initial starter template
         const defaultTemplate = `<!DOCTYPE html>
@@ -267,6 +315,111 @@
         window.addEventListener('load', () => {
             codeInput.value = defaultTemplate;
             updatePreview();
+        });
+
+        // Full Screen Preview Toggle
+        let isFullScreen = false;
+
+        function enterFullScreen() {
+            isFullScreen = true;
+            appHeader.classList.add('hidden');
+            editorPane.classList.add('hidden');
+            previewHeader.classList.add('hidden');
+
+            previewPane.classList.remove('hidden', 'md:w-1/2');
+            previewPane.classList.add('flex', 'fixed', 'inset-0', 'w-screen', 'h-screen', 'z-40');
+
+            exitFullscreenBall.classList.remove('hidden');
+        }
+
+        function exitFullScreen() {
+            isFullScreen = false;
+            appHeader.classList.remove('hidden');
+            previewHeader.classList.remove('hidden');
+            previewPane.classList.remove('fixed', 'inset-0', 'w-screen', 'h-screen', 'z-40');
+            previewPane.classList.add('md:w-1/2');
+
+            // Restore mobile/desktop pane visibility cleanly
+            if (window.innerWidth >= 768) {
+                editorPane.classList.remove('hidden');
+                editorPane.classList.add('flex');
+                previewPane.classList.remove('hidden');
+                previewPane.classList.add('flex');
+            } else {
+                // On mobile, stay on the preview tab that was active
+                editorPane.classList.add('hidden');
+                editorPane.classList.remove('flex');
+                previewPane.classList.remove('hidden');
+                previewPane.classList.add('flex');
+            }
+
+            exitFullscreenBall.classList.add('hidden');
+        }
+
+        fullscreenBtn.addEventListener('click', enterFullScreen);
+
+        // Allow Escape key to exit full screen as well
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isFullScreen) {
+                exitFullScreen();
+            }
+        });
+
+        // Draggable Floating Exit Ball (Mouse & Touch via Pointer Events)
+        let isDragging = false;
+        let hasMoved = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let ballStartLeft = 0;
+        let ballStartTop = 0;
+
+        exitFullscreenBall.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            hasMoved = false;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+
+            const rect = exitFullscreenBall.getBoundingClientRect();
+            ballStartLeft = rect.left;
+            ballStartTop = rect.top;
+
+            exitFullscreenBall.setPointerCapture(e.pointerId);
+        });
+
+        exitFullscreenBall.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+
+            const dx = e.clientX - dragStartX;
+            const dy = e.clientY - dragStartY;
+
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                hasMoved = true;
+            }
+
+            if (hasMoved) {
+                const ballWidth = exitFullscreenBall.offsetWidth;
+                const ballHeight = exitFullscreenBall.offsetHeight;
+
+                // Keep ball within viewport bounds
+                const newLeft = Math.max(8, Math.min(window.innerWidth - ballWidth - 8, ballStartLeft + dx));
+                const newTop = Math.max(8, Math.min(window.innerHeight - ballHeight - 8, ballStartTop + dy));
+
+                exitFullscreenBall.style.right = 'auto';
+                exitFullscreenBall.style.bottom = 'auto';
+                exitFullscreenBall.style.left = `${newLeft}px`;
+                exitFullscreenBall.style.top = `${newTop}px`;
+            }
+        });
+
+        exitFullscreenBall.addEventListener('pointerup', (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            exitFullscreenBall.releasePointerCapture(e.pointerId);
+
+            // Only trigger exit if it was a tap/click, not a drag
+            if (!hasMoved) {
+                exitFullScreen();
+            }
         });
     </script>
 </body>
