@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One Canvas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        canvas: {
+                            bg: '#0D0E11',
+                            panel: '#14161B',
+                            border: '#23262F',
+                            accent: '#6366F1',
+                            accentHover: '#4F46E5',
+                            text: '#E2E8F0',
+                            muted: '#64748B'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom subtle scrollbars for the editor */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #14161B;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2D313C;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3F4554;
+        }
+        
+        /* Ensure textarea takes full height smoothly without outline */
+        textarea:focus {
+            outline: none;
+        }
+    </style>
+</head>
+<body class="bg-canvas-bg text-canvas-text font-sans h-screen w-screen overflow-hidden flex flex-col selection:bg-canvas-accent selection:text-white">
+
+    <!-- Header Bar -->
+    <header class="h-14 border-b border-canvas-border bg-canvas-panel px-4 flex items-center justify-between shrink-0">
+        <!-- Brand / Title -->
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+                </svg>
+            </div>
+            <h1 class="font-semibold text-base tracking-tight text-white">One Canvas</h1>
+        </div>
+
+        <!-- Mobile View Toggle (Visible only on small screens) -->
+        <div class="flex md:hidden bg-canvas-bg p-1 rounded-lg border border-canvas-border">
+            <button id="mobile-tab-code" class="px-3 py-1 text-xs font-medium rounded-md bg-canvas-panel text-white transition-colors">
+                Code
+            </button>
+            <button id="mobile-tab-preview" class="px-3 py-1 text-xs font-medium rounded-md text-canvas-muted hover:text-white transition-colors">
+                Preview
+            </button>
+        </div>
+
+        <!-- Right Status Indicator -->
+        <div class="hidden sm:flex items-center gap-2 text-xs text-canvas-muted">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Live Preview
+        </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+        
+        <!-- Left Pane: Code Editor -->
+        <section id="editor-pane" class="w-full md:w-1/2 h-full flex flex-col border-r border-canvas-border bg-canvas-panel">
+            <!-- Pane Sub-header -->
+            <div class="h-10 px-4 border-b border-canvas-border flex items-center justify-between text-xs font-medium text-canvas-muted shrink-0 bg-canvas-bg/50">
+                <div class="flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                    <span>HTML Editor</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="file" id="file-import" accept=".html,.htm,text/html" class="hidden">
+                    <button id="import-btn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-canvas-panel hover:bg-slate-800 border border-canvas-border text-slate-300 hover:text-white transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        <span>Import</span>
+                    </button>
+                    <span class="hidden sm:inline text-[11px] opacity-70">Auto-updating</span>
+                </div>
+            </div>
+
+            <!-- Sandboxed Iframe for Rendering -->
+            <div class="flex-1 w-full h-full bg-white relative">
+                <iframe 
+                    id="preview-frame" 
+                    title="One Canvas Live Preview"
+                    sandbox="allow-scripts allow-modals allow-forms allow-same-origin"
+                    class="w-full h-full border-none block"
+                ></iframe>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // DOM Elements
+        const codeInput = document.getElementById('code-input');
+        const previewFrame = document.getElementById('preview-frame');
+        const editorPane = document.getElementById('editor-pane');
+        const previewPane = document.getElementById('preview-pane');
+        const mobileTabCode = document.getElementById('mobile-tab-code');
+        const mobileTabPreview = document.getElementById('mobile-tab-preview');
+        const importBtn = document.getElementById('import-btn');
+        const fileImport = document.getElementById('file-import');
+
+        // Clean initial starter template
+        const defaultTemplate = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+      color: #0f172a;
+    }
+    .card {
+      background: white;
+      padding: 2.5rem;
+      border-radius: 1.25rem;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08);
+      text-align: center;
+      max-width: 340px;
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.5rem;
+      color: #4f46e5;
+    }
+    p {
+      margin: 0;
+      color: #64748b;
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>One Canvas</h1>
+    <p>Start editing the HTML on the left to see your changes appear here instantly.</p>
+  </div>
+</body>
+</html>`;
+
+        // Update the iframe preview using srcdoc
+        function updatePreview() {
+            try {
+                previewFrame.srcdoc = codeInput.value;
+            } catch (error) {
+                console.error("Preview update failed:", error);
+            }
+        }
+
+        // Debounce helper so typing stays smooth
+        let debounceTimer;
+        function handleInput() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(updatePreview, 150);
+        }
+
+        // Handle Tab key inside the textarea for better coding ergonomics
+        codeInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+
+                // Insert 2 spaces at cursor
+                this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 2;
+                
+                handleInput();
+            }
+        });
+
+        // Mobile view toggle logic
+        mobileTabCode.addEventListener('click', () => {
+            editorPane.classList.remove('hidden');
+            editorPane.classList.add('flex');
+            previewPane.classList.add('hidden');
+            previewPane.classList.remove('flex');
+
+            mobileTabCode.classList.add('bg-canvas-panel', 'text-white');
+            mobileTabCode.classList.remove('text-canvas-muted');
+            mobileTabPreview.classList.remove('bg-canvas-panel', 'text-white');
+            mobileTabPreview.classList.add('text-canvas-muted');
+        });
+
+        mobileTabPreview.addEventListener('click', () => {
+            previewPane.classList.remove('hidden');
+            previewPane.classList.add('flex');
+            editorPane.classList.add('hidden');
+            editorPane.classList.remove('flex');
+
+            mobileTabPreview.classList.add('bg-canvas-panel', 'text-white');
+            mobileTabPreview.classList.remove('text-canvas-muted');
+            mobileTabCode.classList.remove('bg-canvas-panel', 'text-white');
+            mobileTabCode.classList.add('text-canvas-muted');
+        });
+
+        // Listen for code edits
+        codeInput.addEventListener('input', handleInput);
+
+        // File import handlers
+        importBtn.addEventListener('click', () => {
+            fileImport.click();
+        });
+
+        fileImport.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                codeInput.value = event.target.result;
+                updatePreview();
+                // Reset input so the same file can be re-imported if edited externally
+                fileImport.value = '';
+            };
+            reader.onerror = () => {
+                console.error("Failed to read the imported file.");
+                fileImport.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        // Initialize with starter template
+        window.addEventListener('load', () => {
+            codeInput.value = defaultTemplate;
+            updatePreview();
+        });
+    </script>
+</body>
+</html>
