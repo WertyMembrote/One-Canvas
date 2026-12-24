@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
             }
         });
         final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        final int theme = Color.parseColor("#a84fdb");
+        final int theme = Color.parseColor("#a73bff");
         root.setBackgroundColor(theme);
         root.addView(web);
         setContentView(root);
